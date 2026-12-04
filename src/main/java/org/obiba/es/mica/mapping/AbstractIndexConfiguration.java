@@ -43,6 +43,8 @@ public abstract class AbstractIndexConfiguration implements Indexer.IndexConfigu
   private static final String TYPE = "type";
   private static final String STATIC = "static";
   private static final String FIELD = "field";
+  private static final String STRING = "string";
+  private static final int FREE_TEXT_IGNORE_ABOVE = 256;
 
   private static final String LANGUAGE_TAG_UNDETERMINED = "und";
 
@@ -155,6 +157,26 @@ public abstract class AbstractIndexConfiguration implements Indexer.IndexConfigu
         .endObject();
   }
 
+  /**
+   * Same as {@link #createMappingWithAnalyzers(XContentBuilder, String)} but the keyword skips values longer than
+   * {@value #FREE_TEXT_IGNORE_ABOVE} characters, so that a long free text cannot fail the document indexing; the
+   * analyzed sub-field still indexes it.
+   */
+  private void createFreeTextMappingWithAnalyzers(XContentBuilder mapping, String name) throws IOException {
+    mapping
+        .startObject(name)
+        .field("type", KEYWORD)
+        .field("ignore_above", FREE_TEXT_IGNORE_ABOVE)
+        .startObject("fields")
+        .startObject("analyzed")
+        .field("type", "text")
+        .field("analyzer", "mica_index_analyzer")
+        .field("search_analyzer", "mica_search_analyzer")
+        .endObject()
+        .endObject()
+        .endObject();
+  }
+
   protected void createMappingWithAnalyzersAndSort(XContentBuilder mapping, String name) throws IOException {
     mapping
         .field("type", "keyword")
@@ -235,6 +257,9 @@ public abstract class AbstractIndexConfiguration implements Indexer.IndexConfigu
         Vocabulary v = node.getVocabulary();
         if (TRUE.equals(v.getAttributeValue(LOCALIZED))) {
           createLocalizedMappingWithAnalyzers(mapping, node.getName());
+        } else if (!v.hasTerms() && TRUE.equals(v.getAttributeValue(STATIC)) && (Strings.isNullOrEmpty(v.getAttributeValue(TYPE)) || STRING.equalsIgnoreCase(v.getAttributeValue(TYPE)))) {
+          // free text (such as a person full name), missing type defaults to string as in RQL: searched through the analyzed sub-field
+          createFreeTextMappingWithAnalyzers(mapping, node.getName());
         } else if (v.hasTerms() || TRUE.equals(v.getAttributeValue(STATIC))) {
           createMappingWithoutAnalyzer(mapping, node.getName(), v.getAttributeValue(TYPE));
         }
@@ -281,9 +306,10 @@ public abstract class AbstractIndexConfiguration implements Indexer.IndexConfigu
     if (getTarget() != null) {
       SchemaNode root = new SchemaNode();
       taxonomy.getVocabularies().forEach(v -> {
+        // ignore applies to the explicit field only: a vocabulary without one (such as the core id) is still mapped
         String field = v.getAttributeValue(FIELD);
-        String fieldName = field != null ? field : v.getName();
-        if (!ignore.contains(fieldName)) {
+        if (field == null || !ignore.contains(field)) {
+          String fieldName = field != null ? field : v.getName();
           List<String> path = Lists.newArrayList(fieldName.split("\\."));
 
           if (TRUE.equals(v.getAttributeValue(LOCALIZED)) && "und".equals(path.get(path.size() - 1))) {

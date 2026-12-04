@@ -10,6 +10,7 @@
 
 package org.obiba.es.mica.mapping;
 
+import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.Lists;
 import org.elasticsearch.client.RequestOptions;
 import org.elasticsearch.common.Strings;
@@ -53,7 +54,8 @@ public class NetworkIndexConfiguration extends AbstractIndexConfiguration {
     }
   }
 
-  private XContentBuilder createMappingProperties() throws IOException {
+  @VisibleForTesting
+  XContentBuilder createMappingProperties() throws IOException {
     XContentBuilder mapping = XContentFactory.jsonBuilder().startObject();
 
     mapping.startObject("properties");
