@@ -73,6 +73,61 @@ public class IndexConfigurationMappingTest {
   }
 
   /**
+   * The study mapping adds a localized name vocabulary, which replaces the configured one (vocabularies are equal by
+   * name), and an acronym vocabulary: both go to a copy, the live taxonomy is unchanged, on every mapping creation.
+   */
+  @Test
+  public void test_study_mapping_leaves_live_taxonomy_unchanged() throws Exception {
+    Taxonomy live = coreTaxonomy("Mica_study");
+    List<Vocabulary> before = Lists.newArrayList(live.getVocabularies());
+    StudyIndexConfiguration configuration = new StudyIndexConfiguration(provider(live));
+
+    String first = Strings.toString(configuration.createMappingProperties());
+    String second = Strings.toString(configuration.createMappingProperties());
+
+    assertSameVocabularies(live, before);
+    assertThat(live.getVocabulary("name").getAttributeValue("alias")).isEqualTo("name");
+    assertThat(second).isEqualTo(first);
+  }
+
+  @Test
+  public void test_network_mapping_leaves_live_taxonomy_unchanged() throws Exception {
+    Taxonomy live = coreTaxonomy("Mica_network");
+    List<Vocabulary> before = Lists.newArrayList(live.getVocabularies());
+    NetworkIndexConfiguration configuration = new NetworkIndexConfiguration(provider(live));
+
+    String first = Strings.toString(configuration.createMappingProperties());
+    String second = Strings.toString(configuration.createMappingProperties());
+
+    assertSameVocabularies(live, before);
+    assertThat(second).isEqualTo(first);
+  }
+
+  @Test
+  public void test_dataset_mapping_taxonomy_is_a_copy() {
+    Taxonomy live = coreTaxonomy("Mica_dataset");
+    List<Vocabulary> before = Lists.newArrayList(live.getVocabularies());
+
+    Taxonomy copy = new DatasetIndexConfiguration(provider(live)).getTaxonomy();
+    copy.addVocabulary(vocabulary("name", Map.of("localized", "true")));
+    copy.addVocabulary(vocabulary("acronym", Map.of("localized", "true")));
+
+    assertThat(copy.getName()).isEqualTo("Mica_dataset");
+    assertSameVocabularies(live, before);
+  }
+
+  /**
+   * Same vocabulary instances in the same order: Vocabulary.equals compares names only, so a replaced vocabulary
+   * would still be equal.
+   */
+  private static void assertSameVocabularies(Taxonomy taxonomy, List<Vocabulary> expected) {
+    assertThat(taxonomy.getVocabularies()).hasSameSizeAs(expected);
+    for (int i = 0; i < expected.size(); i++) {
+      assertThat(taxonomy.getVocabularies().get(i)).isSameAs(expected.get(i));
+    }
+  }
+
+  /**
    * A static string vocabulary without terms is a keyword that skips long values, with an analyzed sub-field that
    * RQL finds the same way as ESIndexer.IndexFieldMappingImpl.isAnalyzed does.
    */
@@ -126,6 +181,7 @@ public class IndexConfigurationMappingTest {
     expect(provider.getRoles()).andStubReturn(Lists.newArrayList("investigator", "contact"));
     expect(provider.getStudyTaxonomy()).andStubReturn(taxonomy);
     expect(provider.getNetworkTaxonomy()).andStubReturn(taxonomy);
+    expect(provider.getDatasetTaxonomy()).andStubReturn(taxonomy);
     replay(provider);
     return provider;
   }
