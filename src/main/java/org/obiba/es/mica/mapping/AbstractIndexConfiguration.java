@@ -257,8 +257,8 @@ public abstract class AbstractIndexConfiguration implements Indexer.IndexConfigu
         Vocabulary v = node.getVocabulary();
         if (TRUE.equals(v.getAttributeValue(LOCALIZED))) {
           createLocalizedMappingWithAnalyzers(mapping, node.getName());
-        } else if (!v.hasTerms() && TRUE.equals(v.getAttributeValue(STATIC)) && STRING.equalsIgnoreCase(v.getAttributeValue(TYPE))) {
-          // free text (such as a person full name): searched through the analyzed sub-field, as RQL resolves it
+        } else if (!v.hasTerms() && TRUE.equals(v.getAttributeValue(STATIC)) && (Strings.isNullOrEmpty(v.getAttributeValue(TYPE)) || STRING.equalsIgnoreCase(v.getAttributeValue(TYPE)))) {
+          // free text (such as a person full name), missing type defaults to string as in RQL: searched through the analyzed sub-field
           createFreeTextMappingWithAnalyzers(mapping, node.getName());
         } else if (v.hasTerms() || TRUE.equals(v.getAttributeValue(STATIC))) {
           createMappingWithoutAnalyzer(mapping, node.getName(), v.getAttributeValue(TYPE));
