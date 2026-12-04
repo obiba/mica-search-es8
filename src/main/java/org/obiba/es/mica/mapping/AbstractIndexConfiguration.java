@@ -58,7 +58,19 @@ public abstract class AbstractIndexConfiguration implements Indexer.IndexConfigu
     return ((ESSearchEngineService) searchEngineService).getClient();
   }
 
+  /**
+   * A copy of the target taxonomy, for building the index mapping. The provider returns the live taxonomy that RQL
+   * and the UI use, so the vocabularies that the mapping adds (and that replace a configured vocabulary of the same
+   * name) must go to the copy. The vocabularies are shared with the live taxonomy: read them, do not change them.
+   */
   protected Taxonomy getTaxonomy() {
+    Taxonomy live = getLiveTaxonomy();
+    Taxonomy copy = new Taxonomy(live.getName());
+    copy.setVocabularies(live.hasVocabularies() ? Lists.newArrayList(live.getVocabularies()) : Lists.newArrayList());
+    return copy;
+  }
+
+  private Taxonomy getLiveTaxonomy() {
     Taxonomy taxonomy = null;
     switch (getTarget()) {
       case VARIABLE:
