@@ -435,6 +435,24 @@ public class ESSearcher implements Searcher {
     return sortOptions;
   }
 
+  /**
+   * The sort of a documents page: the case-insensitive sub-field of the field if any, then the field itself, then the
+   * id so that the documents with the same value keep the same order from one page to the next.
+   */
+  @VisibleForTesting
+  static List<SortOptions> toSortOptions(String sort, co.elastic.clients.elasticsearch._types.SortOrder order,
+                                         java.util.function.Supplier<ESIndexFieldMapping> mapping) {
+    List<SortOptions> sortOptions = new ArrayList<>();
+    String sortField = "id".equals(sort) || mapping.get() == null ? sort : mapping.get().getSortField(sort);
+    sortOptions.add(SortOptions.of(s -> s.field(f -> f.field(sortField).order(order))));
+    if (!sortField.equals(sort)) sortOptions.add(SortOptions.of(s -> s.field(f -> f.field(sort).order(order))));
+    if (!"id".equals(sort)) {
+      sortOptions.add(SortOptions.of(s -> s.field(f -> f.field("id").unmappedType(FieldType.Keyword)
+          .order(co.elastic.clients.elasticsearch._types.SortOrder.Asc))));
+    }
+    return sortOptions;
+  }
+
   private static SortOptions toSortOption(FieldSortBuilder sortBuilder, String fieldName) {
     co.elastic.clients.elasticsearch._types.SortOrder order = sortBuilder.order() == org.elasticsearch.search.sort.SortOrder.DESC
         ? co.elastic.clients.elasticsearch._types.SortOrder.Desc
@@ -687,10 +705,10 @@ public class ESSearcher implements Searcher {
           : co.elastic.clients.elasticsearch._types.SortOrder
               .valueOf(order.substring(0, 1).toUpperCase() + order.substring(1).toLowerCase());
 
-      SortOptions sortOption = sort != null
-          ? new SortOptions.Builder().field(FieldSort.of(s -> s.field(sort).order(sortOrder))).build()
-          : new SortOptions.Builder()
-              .score(score -> score.order(co.elastic.clients.elasticsearch._types.SortOrder.Desc)).build();
+      List<SortOptions> sortOptions = sort != null
+          ? toSortOptions(sort, sortOrder, lazyIndexFieldMapping(indexName, type))
+          : List.of(new SortOptions.Builder()
+              .score(score -> score.order(co.elastic.clients.elasticsearch._types.SortOrder.Desc)).build());
 
       co.elastic.clients.elasticsearch._types.query_dsl.Query finalQuery = execQuery;
 
@@ -698,7 +716,7 @@ public class ESSearcher implements Searcher {
           .query(finalQuery)
           .from(from)
           .size(limit)
-          .sort(sortOption),
+          .sort(sortOptions),
           ObjectNode.class);
     } catch (IOException e) {
       throw new UncheckedIOException(String.format("Failed to get documents %s", indexName), e);

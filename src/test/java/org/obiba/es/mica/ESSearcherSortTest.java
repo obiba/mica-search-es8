@@ -73,4 +73,32 @@ public class ESSearcherSortTest {
     });
     assertThat(calls.get()).isZero();
   }
+
+  private static List<FieldSort> documentsSorts(String sort, ESIndexFieldMapping mapping) {
+    return ESSearcher.toSortOptions(sort, SortOrder.Desc, () -> mapping).stream().map(SortOptions::field).toList();
+  }
+
+  @Test
+  public void test_documents_sort_sub_field_then_raw_field_then_id() {
+    List<FieldSort> sorts = documentsSorts("name.en", mappingWithSort("name.en"));
+    assertThat(sorts).extracting(FieldSort::field).containsExactly("name.en.sort", "name.en", "id");
+    assertThat(sorts).extracting(FieldSort::order).containsExactly(SortOrder.Desc, SortOrder.Desc, SortOrder.Asc);
+  }
+
+  @Test
+  public void test_documents_sort_without_sub_field_then_id() {
+    assertThat(documentsSorts("lastModifiedDate", null)).extracting(FieldSort::field)
+        .containsExactly("lastModifiedDate", "id");
+  }
+
+  @Test
+  public void test_documents_sort_by_id_alone_without_mapping() {
+    AtomicInteger calls = new AtomicInteger();
+    List<SortOptions> sorts = ESSearcher.toSortOptions("id", SortOrder.Asc, () -> {
+      calls.incrementAndGet();
+      return null;
+    });
+    assertThat(sorts).extracting(o -> o.field().field()).containsExactly("id");
+    assertThat(calls.get()).isZero();
+  }
 }
