@@ -716,6 +716,8 @@ public class ESSearcher implements Searcher {
           .query(finalQuery)
           .from(from)
           .size(limit)
+          // the exact total, not capped at 10000, so that the last pages of a long list can be reached
+          .trackTotalHits(t -> t.enabled(true))
           .sort(sortOptions),
           ObjectNode.class);
     } catch (IOException e) {

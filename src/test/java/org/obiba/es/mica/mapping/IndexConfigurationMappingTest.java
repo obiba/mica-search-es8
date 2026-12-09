@@ -55,6 +55,16 @@ public class IndexConfigurationMappingTest {
   }
 
   @Test
+  public void test_project_mapping_has_sortable_title_only() throws Exception {
+    ConfigurationProvider provider = provider(coreTaxonomy("Mica_network"));
+    ReadContext mapping = JsonPath.parse(Strings.toString(new ProjectIndexConfiguration(provider).createMappingProperties()));
+
+    assertKeywordId(mapping);
+    assertSortable(mapping, "title");
+    assertThat(mapping.<Map<String, Object>>read("$.properties.summary.properties.en.fields")).doesNotContainKey("sort");
+  }
+
+  @Test
   public void test_network_mapping_has_analyzed_member_full_names() throws Exception {
     ConfigurationProvider provider = provider(coreTaxonomy("Mica_network"));
     ReadContext mapping = JsonPath.parse(Strings.toString(new NetworkIndexConfiguration(provider).createMappingProperties()));
