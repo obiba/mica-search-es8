@@ -127,6 +127,24 @@ public class IndexConfigurationMappingTest {
   }
 
   /**
+   * The study ids that join datasets to studies are static vocabularies without type: they must stay plain keywords,
+   * an analyzed sub-field would make RQL query it instead (in(studyTable.studyId,...) would no longer match).
+   */
+  @Test
+  public void test_dataset_mapping_has_keyword_study_ids() throws Exception {
+    ConfigurationProvider provider = provider(coreTaxonomy("Mica_dataset"));
+    ReadContext mapping = JsonPath.parse(Strings.toString(new DatasetIndexConfiguration(provider).createMappingProperties()));
+
+    for (String field : List.of("studyTable.studyId", "studyTables.studyId", "harmonizationTable.studyId",
+        "harmonizationTables.studyId")) {
+      Map<String, Object> node = mapping.read("$.properties." + field.replace(".", ".properties."));
+      assertThat(node).as(field).containsExactly(Map.entry("type", "keyword"));
+      assertThat(mapping.<List<Object>>read(String.format("$..%s..analyzed", field.replaceAll("\\.", ".."))))
+          .as(field).isEmpty();
+    }
+  }
+
+  /**
    * Same vocabulary instances in the same order: Vocabulary.equals compares names only, so a replaced vocabulary
    * would still be equal.
    */

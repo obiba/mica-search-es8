@@ -49,7 +49,7 @@ public class DatasetIndexConfiguration extends AbstractIndexConfiguration {
     }
   }
 
-  private XContentBuilder createMappingProperties() throws IOException {
+  XContentBuilder createMappingProperties() throws IOException {
     XContentBuilder mapping = XContentFactory.jsonBuilder().startObject();
     mapping.startObject("properties");
     Taxonomy taxonomy = getTaxonomy();
